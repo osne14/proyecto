@@ -545,3 +545,38 @@ window.addEventListener('beforeunload', () => {
 
 </body>
 </html>
+<script>
+/* ===============================
+   🔄 SINCRONIZACIÓN 1 DE ENERO
+   =============================== */
+
+const DAY_KEY = "01-01";
+const dayRef = db.ref("calendario/2026/" + DAY_KEY);
+
+// 🔹 Detectar el textarea del 1 de enero
+document.addEventListener("DOMContentLoaded", () => {
+  const textarea = document.querySelector('[data-date="2026-01-01"] textarea');
+
+  if (!textarea) {
+    console.error("❌ No se encontró el textarea del 1 de enero");
+    return;
+  }
+
+  // 🟢 ESCUCHAR CAMBIOS DESDE FIREBASE
+  dayRef.on("value", snapshot => {
+    const data = snapshot.val();
+    if (data && data.text !== textarea.value) {
+      textarea.value = data.text;
+      console.log("🔄 Texto actualizado desde Firebase");
+    }
+  });
+
+  // 🟢 ENVIAR CAMBIOS A FIREBASE CUANDO ESCRIBES
+  textarea.addEventListener("input", () => {
+    dayRef.set({
+      text: textarea.value,
+      updated: Date.now()
+    });
+  });
+});
+</script>
