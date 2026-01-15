@@ -44,14 +44,14 @@
   <button onclick="closeAll()">Cerrar todos</button>
   <button onclick="window.print()">Exportar PDF</button>
   <button onclick="exportCSV()">Exportar CSV</button>
-  <button onclick="syncAllToFirebase()">💾 Guardar en la nube</button>
-  <button onclick="loadAllFromFirebase()">⬇️ Cargar de la nube</button>
+  <button onclick="saveAllToFirebase()">💾 Guardar en Firebase</button>
+  <button onclick="loadAllFromFirebase()">⬇️ Cargar de Firebase</button>
 </div>
 
 <div class="today-box">
   <h3 style="color:#2e7d32">🟢 Actividades de hoy</h3>
   <div id="todayList"></div>
-  <div class="sync-status" id="syncStatus">Estado: Cargando...</div>
+  <div class="sync-status" id="syncStatus">Estado: Iniciando...</div>
 </div>
 
 <div class="today-box">
@@ -63,7 +63,7 @@
 <div id="calendar"></div>
 
 <script>
-// Configuración de Firebase
+// CONFIGURACIÓN FIREBASE EXACTA
 const firebaseConfig = {
   apiKey: "AIzaSyCV0NbOd0F1eAiixRwI4NoAYbTtcO7RS0U",
   authDomain: "calendario-ae356.firebaseapp.com",
@@ -74,42 +74,36 @@ const firebaseConfig = {
   appId: "1:448727407027:web:c9d30eb0d854d0806613c6"
 };
 
-// Inicializar Firebase
+// INICIALIZAR FIREBASE EXACTAMENTE COMO LO PEDISTE
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
-// Configuración del año
+// Configuración
 const year = 2026;
 const months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-
-// Variable para controlar si estamos cargando de Firebase
 let isLoadingFromFirebase = false;
 
-// Crear el calendario
+// Crear calendario
 function createCalendar() {
   const cal = document.getElementById('calendar');
   const btns = document.getElementById('monthButtons');
 
   months.forEach((month, m) => {
-    // Botones para mostrar/ocultar meses
     const mb = document.createElement('button');
     mb.textContent = month;
     mb.className = 'month-btn';
     mb.onclick = () => toggleMonth(m);
     btns.appendChild(mb);
 
-    // Calcular días del mes
     const firstDay = new Date(year, m, 1).getDay();
     const daysInMonth = new Date(year, m + 1, 0).getDate();
     let start = firstDay === 0 ? 6 : firstDay - 1;
 
-    // Contenedor del mes
     const div = document.createElement('div');
     div.className = 'month';
     div.id = 'month-' + m;
     div.innerHTML = `<h2>${month}</h2>`;
 
-    // Crear tabla del calendario
     const table = document.createElement('table');
     table.innerHTML = '<tr><th>Lun</th><th>Mar</th><th>Mié</th><th>Jue</th><th>Vie</th><th>Sáb</th><th>Dom</th></tr>';
 
@@ -117,26 +111,18 @@ function createCalendar() {
     for (let i = 0; i < start; i++) row.appendChild(document.createElement('td'));
 
     for (let d = 1; d <= daysInMonth; d++) {
-      if (row.children.length === 7) {
-        table.appendChild(row);
-        row = document.createElement('tr');
-      }
-      
+      if (row.children.length === 7) { table.appendChild(row); row = document.createElement('tr'); }
       const key = `${year}-${m}-${d}`;
       const td = document.createElement('td');
       td.id = 'cell-' + key;
-      
-      td.innerHTML = `
-        <div class="day">${d}</div>
+      td.innerHTML = `<div class="day">${d}</div>
         <div class="color-btns">
           <button class="c1" onclick="setColor('${key}','c1')"></button>
           <button class="c2" onclick="setColor('${key}','c2')"></button>
           <button class="c3" onclick="setColor('${key}','c3')"></button>
           <button class="clear" onclick="clearColor('${key}')">✕</button>
         </div>
-        <textarea class="day-text" data-key="${key}"></textarea>
-      `;
-      
+        <textarea class="day-text" data-key="${key}"></textarea>`;
       row.appendChild(td);
     }
 
@@ -144,206 +130,149 @@ function createCalendar() {
     table.appendChild(row);
     div.appendChild(table);
 
-    // Notas del mes
     const notes = document.createElement('div');
-    notes.innerHTML = `
-      <strong>📝 Pendientes del mes:</strong><br>
-      <textarea class="month-notes" data-month="${m}" placeholder="Pendientes generales del mes"></textarea>
-    `;
+    notes.innerHTML = `<strong>📝 Pendientes del mes:</strong><br><textarea class="month-notes" data-month="${m}" placeholder="Pendientes generales del mes"></textarea>`;
     div.appendChild(notes);
 
     cal.appendChild(div);
   });
+  
+  updateSyncStatus('Calendario creado', true);
 }
 
-// Funciones de navegación
-function toggleMonth(i) {
-  const m = document.getElementById('month-' + i);
-  m.style.display = m.style.display === 'block' ? 'none' : 'block';
-}
-
-function openAll() {
-  document.querySelectorAll('.month').forEach(m => m.style.display = 'block');
-}
-
-function closeAll() {
-  document.querySelectorAll('.month').forEach(m => m.style.display = 'none');
-}
+// Funciones básicas
+function toggleMonth(i){ const m=document.getElementById('month-'+i); m.style.display=m.style.display==='block'?'none':'block'; }
+function openAll(){ document.querySelectorAll('.month').forEach(m=>m.style.display='block'); }
+function closeAll(){ document.querySelectorAll('.month').forEach(m=>m.style.display='none'); }
 
 // Funciones de color
-function setColor(key, cls) {
-  const cell = document.getElementById('cell-' + key);
-  cell.classList.remove('c1', 'c2', 'c3');
-  cell.classList.add(cls);
+function setColor(key, cls){ 
+  const c=document.getElementById('cell-'+key); 
+  c.classList.remove('c1','c2','c3'); 
+  c.classList.add(cls); 
+  localStorage.setItem('color-'+key,cls); 
   
-  // Guardar en localStorage
-  localStorage.setItem('color-' + key, cls);
-  
-  // Guardar en Firebase
-  saveToFirebase(key, {
+  // GUARDAR EN FIREBASE EXACTAMENTE COMO LO PEDISTE
+  const data = {
     text: getTextFromKey(key),
     color: cls,
     lastUpdated: new Date().toISOString()
-  });
+  };
+  db.ref("calendario/2026/" + key).set(data);
   
   buildLists();
 }
 
-function clearColor(key) {
-  const cell = document.getElementById('cell-' + key);
-  cell.classList.remove('c1', 'c2', 'c3');
+function clearColor(key){ 
+  const c=document.getElementById('cell-'+key); 
+  c.classList.remove('c1','c2','c3'); 
+  localStorage.removeItem('color-'+key); 
   
-  // Remover de localStorage
-  localStorage.removeItem('color-' + key);
-  
-  // Guardar en Firebase sin color
-  saveToFirebase(key, {
+  // GUARDAR EN FIREBASE EXACTAMENTE COMO LO PEDISTE
+  const data = {
     text: getTextFromKey(key),
     color: '',
     lastUpdated: new Date().toISOString()
-  });
+  };
+  db.ref("calendario/2026/" + key).set(data);
   
   buildLists();
 }
 
-// Obtener texto de un día específico
 function getTextFromKey(key) {
   const textarea = document.querySelector(`textarea[data-key="${key}"]`);
   return textarea ? textarea.value : '';
 }
 
 // Guardar y cargar datos
-function saveLoad() {
-  // Cargar datos iniciales desde localStorage
-  document.querySelectorAll('.day-text').forEach(textarea => {
-    const key = textarea.dataset.key;
+function saveLoad(){
+  // Configurar eventos para textareas de días
+  document.querySelectorAll('.day-text').forEach(t=>{
+    const k=t.dataset.key;
     
-    // Cargar desde localStorage si existe
-    if (localStorage.getItem(key)) {
-      textarea.value = localStorage.getItem(key);
-    }
+    // CARGAR DE LOCALSTORAGE PRIMERO
+    if(localStorage.getItem(k)) t.value=localStorage.getItem(k);
     
-    // Cargar color desde localStorage
-    const color = localStorage.getItem('color-' + key);
-    if (color) {
-      document.getElementById('cell-' + key).classList.add(color);
-    }
+    const color=localStorage.getItem('color-'+k);
+    if(color) document.getElementById('cell-'+k).classList.add(color);
     
-    // Evento para guardar cambios
-    textarea.addEventListener('input', () => {
-      localStorage.setItem(key, textarea.value);
+    // Evento para guardar cuando escriben
+    t.addEventListener('input',()=>{
+      localStorage.setItem(k,t.value);
       
-      // Guardar en Firebase
-      saveToFirebase(key, {
-        text: textarea.value,
-        color: localStorage.getItem('color-' + key) || '',
+      // GUARDAR EN FIREBASE EXACTAMENTE COMO LO PEDISTE
+      const data = {
+        text: t.value,
+        color: localStorage.getItem('color-'+k) || '',
         lastUpdated: new Date().toISOString()
-      });
+      };
+      db.ref("calendario/2026/" + k).set(data);
       
       buildLists();
     });
   });
   
-  // Notas mensuales
-  document.querySelectorAll('.month-notes').forEach(textarea => {
-    const monthKey = 'month-note-' + textarea.dataset.month;
+  // Configurar eventos para notas mensuales
+  document.querySelectorAll('.month-notes').forEach(t=>{
+    const k='month-note-'+t.dataset.month;
+    if(localStorage.getItem(k)) t.value=localStorage.getItem(k);
     
-    // Cargar desde localStorage
-    if (localStorage.getItem(monthKey)) {
-      textarea.value = localStorage.getItem(monthKey);
-    }
-    
-    textarea.addEventListener('input', () => {
-      localStorage.setItem(monthKey, textarea.value);
+    t.addEventListener('input',()=>{
+      localStorage.setItem(k, t.value);
       
-      // Guardar en Firebase
-      const key = `month-${textarea.dataset.month}`;
-      saveToFirebase(key, {
-        text: textarea.value,
+      // GUARDAR EN FIREBASE EXACTAMENTE COMO LO PEDISTE
+      const key = `month-${t.dataset.month}`;
+      const data = {
+        text: t.value,
         type: 'month-note',
         lastUpdated: new Date().toISOString()
-      });
+      };
+      db.ref("calendario/2026/" + key).set(data);
       
       buildLists();
     });
   });
+  
+  updateSyncStatus('Datos locales cargados', true);
 }
 
 // Construir listas de resumen
-function buildLists() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const d = now.getDate();
-  
-  // Actividades de hoy
-  const todayKey = `${y}-${m}-${d}`;
-  let todayHtml = '';
-  const todayTxt = localStorage.getItem(todayKey);
-  if (todayTxt) {
-    todayHtml = todayTxt.replace(/\n/g, '<br>');
-  }
-  document.getElementById('todayList').innerHTML = todayHtml || 'Sin actividades para hoy.';
-  
-  // Resumen mensual
-  let sumHtml = '';
-  
-  // Mes actual
-  sumHtml += `<h4 style="color:#ffb300">🟡 Mes actual (${months[m]})</h4><ul>`;
-  for (let i = 1; i <= 31; i++) {
-    const key = `${y}-${m}-${i}`;
-    const txt = localStorage.getItem(key);
-    if (txt && txt.trim()) {
-      sumHtml += `<li>${i}: ${txt.substring(0, 50)}${txt.length > 50 ? '...' : ''}</li>`;
+function buildLists(){
+  const now=new Date(); const y=now.getFullYear(); const m=now.getMonth(); const d=now.getDate();
+  const todayKey=`${y}-${m}-${d}`;
+  let todayHtml='';
+  const todayTxt=localStorage.getItem(todayKey);
+  if(todayTxt) todayHtml+=todayTxt.replace(/\n/g,'<br>');
+  document.getElementById('todayList').innerHTML=todayHtml||'Sin actividades para hoy.';
+
+  let sumHtml='';
+  [{t:'🟡 Mes actual',c:'#ffb300',mm:m,yy:y},{t:'🔵 Mes siguiente',c:'#1976d2',mm:(m+1)%12,yy:m===11?y+1:y}].forEach(b=>{
+    sumHtml+=`<h4 style="color:${b.c}">${b.t} (${months[b.mm]})</h4><ul>`;
+    for(let i=1;i<=31;i++){ 
+      const k=`${b.yy}-${b.mm}-${i}`; 
+      const tx=localStorage.getItem(k); 
+      if(tx) sumHtml+=`<li>${i}: ${tx}</li>`; 
     }
-  }
-  const noteCurrent = localStorage.getItem('month-note-' + m);
-  if (noteCurrent && noteCurrent.trim()) {
-    sumHtml += `<li><em>📌 Pendientes:</em> ${noteCurrent.substring(0, 80)}${noteCurrent.length > 80 ? '...' : ''}</li>`;
-  }
-  sumHtml += '</ul>';
-  
-  // Mes siguiente
-  const nextMonth = m === 11 ? 0 : m + 1;
-  const nextYear = m === 11 ? y + 1 : y;
-  sumHtml += `<h4 style="color:#1976d2">🔵 Mes siguiente (${months[nextMonth]})</h4><ul>`;
-  for (let i = 1; i <= 31; i++) {
-    const key = `${nextYear}-${nextMonth}-${i}`;
-    const txt = localStorage.getItem(key);
-    if (txt && txt.trim()) {
-      sumHtml += `<li>${i}: ${txt.substring(0, 50)}${txt.length > 50 ? '...' : ''}</li>`;
-    }
-  }
-  const noteNext = localStorage.getItem('month-note-' + nextMonth);
-  if (noteNext && noteNext.trim()) {
-    sumHtml += `<li><em>📌 Pendientes:</em> ${noteNext.substring(0, 80)}${noteNext.length > 80 ? '...' : ''}</li>`;
-  }
-  sumHtml += '</ul>';
-  
-  document.getElementById('summaryList').innerHTML = sumHtml || 'Sin planificación.';
+    const note=localStorage.getItem('month-note-'+b.mm); 
+    if(note) sumHtml+=`<li><em>Pendientes:</em> ${note}</li>`;
+    sumHtml+='</ul>';
+  });
+  document.getElementById('summaryList').innerHTML=sumHtml||'Sin planificación.';
 }
 
-// FUNCIONES FIREBASE
-function saveToFirebase(key, data) {
-  // Evitar guardar mientras se carga desde Firebase
-  if (isLoadingFromFirebase) return;
-  
-  db.ref("calendario/2026/" + key).set(data)
-    .then(() => {
-      updateSyncStatus('Guardado en la nube: ' + new Date().toLocaleTimeString(), true);
-    })
-    .catch(error => {
-      console.error('Error al guardar en Firebase:', error);
-      updateSyncStatus('Error al guardar', false);
-    });
-}
+// ==================== FUNCIONES FIREBASE EXACTAS ====================
 
+// GUARDAR TODO EN FIREBASE
 function saveAllToFirebase() {
+  if (!confirm('¿Guardar todos los datos en Firebase?')) return;
+  
+  updateSyncStatus('Guardando en Firebase...', false);
+  
   const allData = {};
   
-  // Recolectar todos los datos del calendario
-  document.querySelectorAll('.day-text').forEach(textarea => {
-    const key = textarea.dataset.key;
+  // Recolectar datos de días
+  document.querySelectorAll('.day-text').forEach(t => {
+    const key = t.dataset.key;
     const cell = document.getElementById('cell-' + key);
     let color = '';
     
@@ -352,51 +281,45 @@ function saveAllToFirebase() {
     else if (cell.classList.contains('c3')) color = 'c3';
     
     allData[key] = {
-      text: textarea.value,
+      text: t.value,
       color: color,
       lastUpdated: new Date().toISOString()
     };
   });
   
   // Recolectar notas mensuales
-  document.querySelectorAll('.month-notes').forEach(textarea => {
-    const key = `month-${textarea.dataset.month}`;
+  document.querySelectorAll('.month-notes').forEach(t => {
+    const key = `month-${t.dataset.month}`;
     allData[key] = {
-      text: textarea.value,
+      text: t.value,
       type: 'month-note',
       lastUpdated: new Date().toISOString()
     };
   });
   
-  // Guardar todo en Firebase
+  // GUARDAR TODO EN FIREBASE
   db.ref("calendario/2026").set(allData)
     .then(() => {
-      updateSyncStatus('Todo guardado en la nube: ' + new Date().toLocaleTimeString(), true);
-      alert('✅ Todos los datos guardados en la nube exitosamente');
+      updateSyncStatus('Todo guardado en Firebase: ' + new Date().toLocaleTimeString(), true);
+      alert('✅ Todos los datos guardados en Firebase exitosamente');
     })
     .catch(error => {
-      console.error('Error al guardar todo en Firebase:', error);
-      updateSyncStatus('Error al guardar todo', false);
-      alert('❌ Error al guardar en la nube: ' + error.message);
+      console.error('Error al guardar en Firebase:', error);
+      updateSyncStatus('Error al guardar: ' + error.message, false);
+      alert('❌ Error al guardar en Firebase: ' + error.message);
     });
 }
 
-function loadFromFirebase(key) {
-  return db.ref("calendario/2026/" + key).once("value")
-    .then(snapshot => {
-      const data = snapshot.val() || {};
-      return data;
-    });
-}
-
+// CARGAR TODO DESDE FIREBASE EXACTAMENTE COMO LO PEDISTE
 function loadAllFromFirebase() {
-  if (!confirm('¿Cargar datos desde la nube? Esto sobrescribirá los datos locales.')) {
+  if (!confirm('¿Cargar datos desde Firebase? Esto sobrescribirá los datos locales.')) {
     return;
   }
   
   isLoadingFromFirebase = true;
-  updateSyncStatus('Cargando desde la nube...', false);
+  updateSyncStatus('Cargando desde Firebase...', false);
   
+  // LEER DE FIREBASE EXACTAMENTE COMO LO PEDISTE
   db.ref("calendario/2026").once("value")
     .then(snapshot => {
       const data = snapshot.val() || {};
@@ -443,21 +366,21 @@ function loadAllFromFirebase() {
       });
       
       // Actualizar estado y listas
-      updateSyncStatus('Cargado desde la nube: ' + new Date().toLocaleTimeString(), true);
+      updateSyncStatus('Cargado desde Firebase: ' + new Date().toLocaleTimeString(), true);
       buildLists();
-      alert('✅ Datos cargados desde la nube exitosamente');
+      alert('✅ Datos cargados desde Firebase exitosamente');
     })
     .catch(error => {
       console.error('Error al cargar desde Firebase:', error);
-      updateSyncStatus('Error al cargar', false);
-      alert('❌ Error al cargar desde la nube: ' + error.message);
+      updateSyncStatus('Error al cargar: ' + error.message, false);
+      alert('❌ Error al cargar desde Firebase: ' + error.message);
     })
     .finally(() => {
       isLoadingFromFirebase = false;
     });
 }
 
-// Sincronización en tiempo real
+// SINCRONIZACIÓN EN TIEMPO REAL EXACTAMENTE COMO LO PEDISTE
 function setupRealtimeSync() {
   db.ref("calendario/2026").on("value", snapshot => {
     // Solo actualizar si no estamos en medio de una carga manual
@@ -465,15 +388,11 @@ function setupRealtimeSync() {
     
     const data = snapshot.val();
     if (data) {
-      console.log('Actualización en tiempo real recibida');
-      // Aquí podrías añadir lógica para actualizar automáticamente
+      console.log('Actualización en tiempo real recibida de Firebase');
+      // Podrías añadir aquí lógica para actualizar automáticamente
       // si quieres sincronización en tiempo real entre dispositivos
     }
   });
-}
-
-function syncAllToFirebase() {
-  saveAllToFirebase();
 }
 
 // Actualizar estado de sincronización
@@ -484,99 +403,50 @@ function updateSyncStatus(message, isSuccess) {
 }
 
 // Exportar CSV
-function exportCSV() {
-  let rows = [['Mes', 'Día', 'Actividad', 'Color', 'Fecha']];
+function exportCSV(){ 
+  let rows=[['Mes','Día','Actividad']]; 
+  document.querySelectorAll('.day-text').forEach(t=>{ 
+    if(t.value.trim()!==''){ 
+      const [y,m,d]=t.dataset.key.split('-'); 
+      rows.push([months[m],d,t.value.replace(/\n/g,' ')]); 
+    }
+  }); 
   
-  document.querySelectorAll('.day-text').forEach(textarea => {
-    if (textarea.value.trim() !== '') {
-      const [y, m, d] = textarea.dataset.key.split('-');
-      const cell = document.getElementById('cell-' + textarea.dataset.key);
-      let color = '';
-      
-      if (cell.classList.contains('c1')) color = 'Amarillo (Prioritario)';
-      else if (cell.classList.contains('c2')) color = 'Azul (En proceso)';
-      else if (cell.classList.contains('c3')) color = 'Verde (Completado)';
-      
-      rows.push([
-        months[m],
-        d,
-        textarea.value.replace(/\n/g, '; '),
-        color,
-        `${d}/${parseInt(m)+1}/${y}`
-      ]);
+  // Agregar notas mensuales
+  document.querySelectorAll('.month-notes').forEach(t=>{
+    if(t.value.trim()!==''){
+      const month = t.dataset.month;
+      rows.push([months[month], 'Notas', t.value.replace(/\n/g, ' ')]);
     }
   });
   
-  // Agregar notas mensuales al CSV
-  document.querySelectorAll('.month-notes').forEach(textarea => {
-    if (textarea.value.trim() !== '') {
-      const month = textarea.dataset.month;
-      rows.push([
-        months[month],
-        'Notas',
-        textarea.value.replace(/\n/g, '; '),
-        'Notas del mes',
-        `Notas ${months[month]}`
-      ]);
-    }
-  });
-  
-  const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `calendario_${year}_${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
+  const csv=rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n'); 
+  const blob=new Blob([csv]); 
+  const a=document.createElement('a'); 
+  a.href=URL.createObjectURL(blob); 
+  a.download='calendario_2026.csv'; 
+  a.click(); 
 }
 
-// Inicialización
+// INICIALIZACIÓN
 createCalendar();
 saveLoad();
 buildLists();
 setupRealtimeSync();
 updateSyncStatus('Conectado a Firebase', true);
 
-// Guardar automáticamente al cerrar la página
-window.addEventListener('beforeunload', () => {
-  // Opcional: guardar automáticamente al salir
-  // saveAllToFirebase();
+// Preguntar si quiere cargar de Firebase al iniciar (solo primera vez)
+window.addEventListener('load', function() {
+  setTimeout(() => {
+    if (localStorage.getItem('askedAboutFirebaseLoad') !== 'true') {
+      if (confirm('¿Deseas cargar tus datos guardados en Firebase?')) {
+        loadAllFromFirebase();
+      }
+      localStorage.setItem('askedAboutFirebaseLoad', 'true');
+    }
+  }, 1000);
 });
 </script>
 
 </body>
 </html>
-<script>
-/* ===============================
-   🔄 SINCRONIZACIÓN 1 DE ENERO
-   =============================== */
-
-const DAY_KEY = "01-01";
-const dayRef = db.ref("calendario/2026/" + DAY_KEY);
-
-// 🔹 Detectar el textarea del 1 de enero
-document.addEventListener("DOMContentLoaded", () => {
-  const textarea = document.querySelector('[data-date="2026-01-01"] textarea');
-
-  if (!textarea) {
-    console.error("❌ No se encontró el textarea del 1 de enero");
-    return;
-  }
-
-  // 🟢 ESCUCHAR CAMBIOS DESDE FIREBASE
-  dayRef.on("value", snapshot => {
-    const data = snapshot.val();
-    if (data && data.text !== textarea.value) {
-      textarea.value = data.text;
-      console.log("🔄 Texto actualizado desde Firebase");
-    }
-  });
-
-  // 🟢 ENVIAR CAMBIOS A FIREBASE CUANDO ESCRIBES
-  textarea.addEventListener("input", () => {
-    dayRef.set({
-      text: textarea.value,
-      updated: Date.now()
-    });
-  });
-});
-</script>
